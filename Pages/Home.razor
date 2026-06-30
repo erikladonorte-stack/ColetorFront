@@ -1,0 +1,123 @@
+﻿@page "/"
+@using System.Net.Http.Json
+@inject HttpClient Http
+
+<div class="container mt-4">
+    <h2 class="text-primary">Painel de Controle - Coletores</h2>
+    <hr />
+
+    <div class="card shadow-sm p-4 mb-4 bg-light">
+        <h4 class="mb-3">Cadastrar Novo Coletor</h4>
+        <EditForm Model="@novoColetor" OnValidSubmit="CadastrarColetor">
+            <div class="row g-3">
+                <div class="col-md-5">
+                    <label class="form-label font-weight-bold">Nome / Identificador</label>
+                    <InputText @bind-Value="novoColetor.Nome" class="form-control" placeholder="Ex: Coletor Setor Norte" required />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label font-weight-bold">Capacidade de Carga (Kg)</label>
+                    <InputNumber @bind-Value="novoColetor.CapacidadeCargaKg" class="form-control" step="0.01" required />
+                </div>
+                <div class="col-md-4 d-flex align-items-center mt-4">
+                    <div class="form-check form-switch">
+                        <InputCheckbox @bind-Value="novoColetor.Ativo" class="form-check-input" id="statusSwitch" />
+                        <label class="form-check-label" for="statusSwitch">Coletor Ativo</label>
+                    </div>
+                </div>
+            </div>
+            <div class="row mt-3">
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-success w-100">Salvar Dados</button>
+                </div>
+            </div>
+        </EditForm>
+    </div>
+
+    <div class="card shadow-sm p-4">
+        <h4 class="mb-3">Coletores Ativos no Sistema</h4>
+        @if (coletores == null)
+        {
+            <div class="d-flex align-items-center">
+                <strong>Buscando dados na API...</strong>
+            </div>
+        }
+        else if (!coletores.Any())
+        {
+            <div class="alert alert-warning">Nenhum coletor localizado.</div>
+        }
+        else
+        {
+            <table class="table table-striped table-hover table-bordered mt-2">
+                <thead class="table-dark">
+                    <tr>
+                        <th>ID</th>
+                        <th>Identificação do Coletor</th>
+                        <th>Capacidade Máxima</th>
+                        <th>Data de Instalação</th>
+                        <th>Status Operacional</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var col in coletores)
+                    {
+                        <tr>
+                            <td>@col.Id</td>
+                            <td>@col.Nome</td>
+                            <td>@col.CapacidadeCargaKg.ToString("F2") Kg</td>
+                            <td>@col.DataInstalacao.ToShortDateString()</td>
+                            <td>
+                                <span class="badge @(col.Ativo ? "bg-success" : "bg-danger")">
+                                    @(col.Ativo ? "Ativo" : "Inativo")
+                                </span>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>
+
+@code {
+    // ATENÇÃO: Aqui usamos exatamente a porta que apareceu no seu terminal (5104)!
+    private string ApiUrl = "http://localhost:5104/api/coletores"; 
+    
+    private List<ColetorDto> coletores;
+    private ColetorDto novoColetor = new ColetorDto { Ativo = true };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await AzureAtualizarLista();
+    }
+
+    private async Task AzureAtualizarLista()
+    {
+        try
+        {
+            coletores = await Http.GetFromJsonAsync<List<ColetorDto>>(ApiUrl);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Erro ao conectar na API: {ex.Message}");
+        }
+    }
+
+    private async Task CadastrarColetor()
+    {
+        var response = await Http.PostAsJsonAsync(ApiUrl, novoColetor);
+        if (response.IsSuccessStatusCode)
+        {
+            novoColetor = new ColetorDto { Ativo = true };
+            await AzureAtualizarLista();
+        }
+    }
+
+    public class ColetorDto
+    {
+        public int Id { get; set; }
+        public string Nome { get; set; }
+        public decimal CapacidadeCargaKg { get; set; }
+        public DateTime DataInstalacao { get; set; } = DateTime.Now;
+        public bool Ativo { get; set; }
+    }
+}
